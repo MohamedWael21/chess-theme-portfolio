@@ -61,7 +61,11 @@ function BentoTile({ project, piece, areaClass, index, reducedMotion }: BentoTil
           setFocused(false);
         }
       }}
-      onFocusCapture={() => setFocused(true)}
+      onFocusCapture={(event) => {
+        if (event.target instanceof Element && event.target.matches(":focus-visible")) {
+          setFocused(true);
+        }
+      }}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setHovered(true);
       }}
@@ -117,10 +121,12 @@ function BentoTile({ project, piece, areaClass, index, reducedMotion }: BentoTil
               <button
                 aria-label={`${c.backHint} for ${project.name}`}
                 className="more-tile__toggle more-tile__toggle--back"
-                onClick={() => {
+                onClick={(event) => {
+                  event.stopPropagation();
                   setPinnedOpen(false);
                   setHovered(false);
                   setFocused(false);
+                  event.currentTarget.blur();
                 }}
                 type="button"
               >
