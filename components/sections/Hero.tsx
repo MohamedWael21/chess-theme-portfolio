@@ -1,0 +1,445 @@
+"use client";
+
+import { ArrowUpRight } from "lucide-react";
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import FontAwesomeKnight from "@/components/pieces/FontAwesomeKnight";
+import MagneticLink from "@/components/ui/MagneticLink";
+import { content } from "@/data/content";
+
+type BoardSquare = {
+  file: number;
+  rank: number;
+};
+
+type TrackedAnimation = {
+  stop: () => void;
+  finished: Promise<void>;
+};
+
+const boardSquares = Array.from({ length: 64 }, (_, index) => ({
+  file: index % 8,
+  rank: Math.floor(index / 8),
+}));
+const startingSquare: BoardSquare = { file: 5, rank: 0 };
+const openingHops: BoardSquare[] = [
+  { file: 4, rank: 2 },
+  { file: 5, rank: 4 },
+];
+const finalReducedMotionSquare = openingHops[openingHops.length - 1];
+
+function squareKey(square: BoardSquare) {
+  return `${square.file}:${square.rank}`;
+}
+
+function getKnightMoves(square: BoardSquare, maximumFile: number) {
+  const offsets = [
+    [-2, -1],
+    [-2, 1],
+    [-1, -2],
+    [-1, 2],
+    [1, -2],
+    [1, 2],
+    [2, -1],
+    [2, 1],
+  ];
+
+  return offsets
+    .map(([fileOffset, rankOffset]) => ({
+      file: square.file + fileOffset,
+      rank: square.rank + rankOffset,
+    }))
+    .filter(
+      (target) =>
+        target.file >= 4 &&
+        target.file <= maximumFile &&
+        target.rank >= 0 &&
+        target.rank < 8,
+    );
+}
+
+export default function Hero() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const reducedMotion = useReducedMotion() ?? false;
+  const initialSquare = reducedMotion ? finalReducedMotionSquare : startingSquare;
+  const [isVisible, setIsVisible] = useState(false);
+  const [maximumFile, setMaximumFile] = useState(7);
+  const [hoveringKnight, setHoveringKnight] = useState(false);
+  const [focusWithinBoard, setFocusWithinBoard] = useState(false);
+  const [touchMovesOpen, setTouchMovesOpen] = useState(false);
+  const [isJumping, setIsJumping] = useState(false);
+  const [landedSquare, setLandedSquare] = useState<string | null>(null);
+  const currentSquareRef = useRef<BoardSquare>(initialSquare);
+  const landingTimerRef = useRef<number | null>(null);
+  const introStartedRef = useRef(false);
+  const animationStopsRef = useRef<Array<() => void>>([]);
+  const currentSquare = currentSquareRef.current;
+  const interactionActive = hoveringKnight || focusWithinBoard || touchMovesOpen;
+
+  const file = useMotionValue(initialSquare.file);
+  const rank = useMotionValue(initialSquare.rank);
+  const lift = useMotionValue(reducedMotion ? 0 : 1);
+  const squash = useMotionValue(1);
+  const fileX = useTransform(file, (value) => `${value * 100}%`);
+  const rankY = useTransform(rank, (value) => `${value * 100}%`);
+  const knightLiftY = useTransform(lift, [0, 1], ["0%", "-125%"]);
+  const knightLiftZ = useTransform(lift, [0, 1], [18, 48]);
+  const shadowScale = useTransform(lift, [0, 1], [1, 0.52]);
+  const shadowOpacity = useTransform(lift, [0, 1], [0.42, 0.12]);
+  const bodyScaleX = useTransform(squash, [0.78, 1], [1.08, 1]);
+  const bodyScaleY = useTransform(squash, [0.78, 1], [0.84, 1]);
+  const tiltX = useSpring(0, { stiffness: 150, damping: 22 });
+  const tiltY = useSpring(0, { stiffness: 150, damping: 22 });
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end start"],
+  });
+  const boardRotateX = useTransform(scrollYProgress, [0, 0.8], [58, 4]);
+  const copyOpacity = useTransform(scrollYProgress, [0, 0.72], [1, 0.45]);
+
+  const possibleMoves = useMemo(
+    () => getKnightMoves(currentSquare, maximumFile),
+    [currentSquare, maximumFile],
+  );
+  const legalMoveKeys = useMemo(
+    () => new Set(possibleMoves.map(squareKey)),
+    [possibleMoves],
+  );
+
+  const markLanding = useCallback((square: BoardSquare) => {
+    setLandedSquare(squareKey(square));
+    if (landingTimerRef.current !== null) window.clearTimeout(landingTimerRef.current);
+    landingTimerRef.current = window.setTimeout(() => setLandedSquare(null), 520);
+  }, []);
+
+  const trackAnimations = useCallback((controls: TrackedAnimation[]) => {
+    animationStopsRef.current = controls.map((control) => () => control.stop());
+    return Promise.all(controls.map((control) => control.finished));
+  }, []);
+
+  const travelTo = useCallback(
+    async (target: BoardSquare) => {
+      const duration = 0.48;
+      const flight = animate(lift, [0, 1, 0], {
+        duration,
+        ease: "easeInOut",
+        times: [0, 0.45, 1],
+      });
+      const fileMove = animate(file, target.file, {
+        duration,
+        ease: [0.22, 1, 0.36, 1],
+      });
+      const rankMove = animate(rank, target.rank, {
+        duration,
+        ease: [0.22, 1, 0.36, 1],
+      });
+      await trackAnimations([flight, fileMove, rankMove]);
+      currentSquareRef.current = target;
+      markLanding(target);
+      const landing = animate(squash, [1, 0.78, 1], {
+        duration: 0.2,
+        ease: "easeOut",
+      });
+      await trackAnimations([landing]);
+    },
+    [file, lift, markLanding, rank, squash, trackAnimations],
+  );
+
+  useEffect(() => {
+    const hero = sectionRef.current;
+    if (!hero) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsVisible(entry.isIntersecting),
+      { threshold: 0.12 },
+    );
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const narrowScreen = window.matchMedia("(max-width: 680px)");
+    const updateMaximumFile = () => setMaximumFile(narrowScreen.matches ? 5 : 7);
+    updateMaximumFile();
+    narrowScreen.addEventListener("change", updateMaximumFile);
+    return () => narrowScreen.removeEventListener("change", updateMaximumFile);
+  }, []);
+
+  useEffect(() => {
+    if (currentSquareRef.current.file <= maximumFile) return;
+    const adjusted = { ...currentSquareRef.current, file: maximumFile };
+    currentSquareRef.current = adjusted;
+    file.set(adjusted.file);
+    rank.set(adjusted.rank);
+    markLanding(adjusted);
+  }, [file, markLanding, maximumFile, rank]);
+
+  useEffect(() => {
+    if (!reducedMotion) return;
+    animationStopsRef.current.forEach((stop) => stop());
+    animationStopsRef.current = [];
+    currentSquareRef.current = finalReducedMotionSquare;
+    file.set(finalReducedMotionSquare.file);
+    rank.set(finalReducedMotionSquare.rank);
+    lift.set(0);
+    squash.set(1);
+    setIsJumping(false);
+    markLanding(finalReducedMotionSquare);
+  }, [file, lift, markLanding, rank, reducedMotion, squash]);
+
+  useEffect(() => {
+    if (reducedMotion || introStartedRef.current) return;
+    introStartedRef.current = true;
+    let cancelled = false;
+
+    const runIntro = async () => {
+      setIsJumping(true);
+      const drop = animate(lift, 0, {
+        duration: 0.46,
+        ease: [0.22, 1, 0.36, 1],
+      });
+      await trackAnimations([drop]);
+      if (cancelled) return;
+      markLanding(startingSquare);
+      const landing = animate(squash, [1, 0.78, 1], {
+        duration: 0.2,
+        ease: "easeOut",
+      });
+      await trackAnimations([landing]);
+
+      for (const target of openingHops) {
+        if (cancelled) return;
+        await travelTo(target);
+      }
+
+      if (!cancelled) setIsJumping(false);
+    };
+
+    void runIntro();
+    return () => {
+      cancelled = true;
+      animationStopsRef.current.forEach((stop) => stop());
+      animationStopsRef.current = [];
+      introStartedRef.current = false;
+    };
+  }, [lift, markLanding, reducedMotion, squash, trackAnimations, travelTo]);
+
+  useEffect(() => {
+    if (!isVisible || reducedMotion || interactionActive || isJumping) return;
+    const idleTimer = window.setInterval(() => {
+      const moves = getKnightMoves(currentSquareRef.current, maximumFile);
+      if (moves.length === 0) return;
+      const next = moves.find(
+        (move) => squareKey(move) !== squareKey(finalReducedMotionSquare),
+      ) ?? moves[0];
+      setIsJumping(true);
+      void travelTo(next).finally(() => setIsJumping(false));
+    }, 4000);
+
+    return () => window.clearInterval(idleTimer);
+  }, [interactionActive, isJumping, isVisible, maximumFile, reducedMotion, travelTo]);
+
+  useEffect(
+    () => () => {
+      animationStopsRef.current.forEach((stop) => stop());
+      if (landingTimerRef.current !== null) window.clearTimeout(landingTimerRef.current);
+    },
+    [],
+  );
+
+  const moveKnight = (target: BoardSquare) => {
+    if (!interactionActive || isJumping || !legalMoveKeys.has(squareKey(target))) return;
+    setIsJumping(true);
+    void travelTo(target).finally(() => {
+      setIsJumping(false);
+      setTouchMovesOpen(false);
+    });
+  };
+
+  return (
+    <section
+      ref={sectionRef}
+      id="home"
+      aria-label={content.hero.boardLabel}
+      className="hero"
+      onPointerMove={(event) => {
+        if (reducedMotion || event.pointerType !== "mouse") return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+        const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+        tiltX.set(Math.max(-8, Math.min(8, -y * 12)));
+        tiltY.set(Math.max(-10, Math.min(10, x * 16)));
+      }}
+      onPointerLeave={() => {
+        tiltX.set(0);
+        tiltY.set(0);
+      }}
+    >
+      <div className="hero__inner">
+        <motion.div className="hero__copy" style={{ opacity: reducedMotion ? 1 : copyOpacity }}>
+          <motion.p
+            className="hero__eyebrow"
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.16 }}
+          >
+            {content.hero.eyebrow}
+          </motion.p>
+          <h1 className="hero__title" aria-label={content.hero.title}>
+            {content.hero.titleLines.map((line, index) => (
+              <motion.span
+                key={line}
+                aria-hidden="true"
+                className="hero__title-line"
+                initial={reducedMotion ? false : { opacity: 0, y: 38 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.58,
+                  delay: reducedMotion ? 0 : 0.34 + index * 0.16,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+              >
+                {line}
+              </motion.span>
+            ))}
+          </h1>
+          <motion.p
+            className="hero__role"
+            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.8 }}
+          >
+            {content.hero.role}
+          </motion.p>
+          <motion.div
+            className="hero__actions"
+            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.42, delay: 1.06 }}
+          >
+            <MagneticLink
+              dataCursor="view"
+              href={content.hero.projectsHref}
+              variant="primary"
+            >
+              {content.hero.projectsLabel}
+              <ArrowUpRight aria-hidden="true" className="action-link__arrow" size={16} />
+            </MagneticLink>
+            <MagneticLink
+              download
+              href={content.hero.cvHref}
+              variant="secondary"
+            >
+              {content.hero.cvLabel}
+            </MagneticLink>
+          </motion.div>
+        </motion.div>
+
+        <div className="hero__visual" data-cursor="knight">
+          <motion.div
+            className="hero__board-wrap"
+            initial={reducedMotion ? false : { opacity: 0, rotateZ: -35, scale: 0.88 }}
+            animate={{ opacity: 1, rotateZ: -35, scale: 1 }}
+            style={{ rotateX: reducedMotion ? 0 : boardRotateX }}
+            transition={{ duration: 0.7, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div
+              className="hero__board-stack"
+              onBlurCapture={(event) => {
+                if (
+                  !(event.relatedTarget instanceof Node) ||
+                  !event.currentTarget.contains(event.relatedTarget)
+                ) {
+                  setFocusWithinBoard(false);
+                }
+              }}
+              onFocusCapture={() => setFocusWithinBoard(true)}
+              onPointerLeave={() => {
+                setHoveringKnight(false);
+                setTouchMovesOpen(false);
+              }}
+            >
+              <div className="hero__board" role="group" aria-label={content.hero.interactiveBoardLabel}>
+                {boardSquares.map((square) => {
+                  const key = squareKey(square);
+                  const isCurrent = key === squareKey(currentSquare);
+                  const isLegalMove = legalMoveKeys.has(key);
+                  const canMove = interactionActive && isLegalMove;
+
+                  return (
+                    <button
+                      key={key}
+                      aria-current={isCurrent ? "true" : undefined}
+                      aria-label={`${content.hero.moveSquareLabel} ${content.hero.squareFiles[square.file]}${content.hero.squareRanks[square.rank]}`}
+                      className={[
+                        "hero__board-square",
+                        landedSquare === key ? "hero__board-square--landed" : "",
+                        canMove ? "hero__board-square--legal" : "",
+                      ].filter(Boolean).join(" ")}
+                      disabled={!isCurrent && !canMove}
+                      onClick={() => moveKnight(square)}
+                      type="button"
+                    >
+                      {canMove && <span aria-hidden="true" className="hero__move-dot" />}
+                    </button>
+                  );
+                })}
+              </div>
+              <motion.div
+                className="hero__knight-token"
+                style={{ x: fileX, y: rankY, z: 2 }}
+              >
+                <motion.span
+                  aria-hidden="true"
+                  className="hero__knight-shadow"
+                  style={{ scaleX: shadowScale, opacity: shadowOpacity }}
+                />
+                <motion.button
+                  aria-expanded={interactionActive}
+                  aria-label={`${content.hero.knightControlLabel}: ${content.hero.squareFiles[currentSquare.file]}${content.hero.squareRanks[currentSquare.rank]}`}
+                  className="hero__knight-control"
+                  onClick={() => setTouchMovesOpen(true)}
+                  onFocus={() => setFocusWithinBoard(true)}
+                  onPointerEnter={() => {
+                    setHoveringKnight(true);
+                    if (!reducedMotion && !isJumping) void animate(lift, 0.16, { duration: 0.18 });
+                  }}
+                  onPointerDown={(event) => {
+                    if (event.pointerType === "touch") setTouchMovesOpen(true);
+                  }}
+                  onPointerLeave={(event) => {
+                    const target = event.relatedTarget;
+                    if (target instanceof Element && target.closest(".hero__board-square--legal")) return;
+                    setHoveringKnight(false);
+                    if (!reducedMotion && !isJumping) void animate(lift, 0, { duration: 0.2 });
+                  }}
+                  onPointerUp={(event) => {
+                    if (event.pointerType === "touch") setTouchMovesOpen(true);
+                  }}
+                  style={{
+                    y: knightLiftY,
+                    z: reducedMotion ? 16 : knightLiftZ,
+                    scaleX: bodyScaleX,
+                    scaleY: bodyScaleY,
+                    rotateX: reducedMotion ? 0 : tiltX,
+                    rotateY: reducedMotion ? 0 : tiltY,
+                  }}
+                  type="button"
+                >
+                  <FontAwesomeKnight className="hero__knight-shape" />
+                </motion.button>
+              </motion.div>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    </section>
+  );
+}
