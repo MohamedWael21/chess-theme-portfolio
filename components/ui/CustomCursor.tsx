@@ -1,15 +1,16 @@
 "use client";
 
+import { ArrowUpRight } from "lucide-react";
 import { motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import ChessPiece from "@/components/pieces/ChessPiece";
-import { content } from "@/data/content";
 
 type CursorMode = "default" | "link" | "view" | "knight";
 
 export default function CustomCursor() {
   const reduceMotion = useReducedMotion();
   const [enabled, setEnabled] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<CursorMode>("default");
   const [overLightSurface, setOverLightSurface] = useState(false);
   const [overFormField, setOverFormField] = useState(false);
@@ -18,25 +19,25 @@ export default function CustomCursor() {
   const pointerY = useMotionValue(-100);
   const ringX = useSpring(pointerX, { stiffness: 420, damping: 34, mass: 0.35 });
   const ringY = useSpring(pointerY, { stiffness: 420, damping: 34, mass: 0.35 });
-  const ringScale = useSpring(1, { stiffness: 300, damping: 24, mass: 0.3 });
+  const pressScale = useSpring(1, { stiffness: 520, damping: 28, mass: 0.25 });
 
   useEffect(() => {
     const finePointer = window.matchMedia("(pointer: fine)");
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const syncEnabled = () => {
-      const shouldEnable = finePointer.matches && !reducedMotion.matches;
+      const shouldEnable = finePointer.matches && !reducedMotionQuery.matches;
       setEnabled(shouldEnable);
       document.body.classList.toggle("cursor-active", shouldEnable);
     };
 
     syncEnabled();
     finePointer.addEventListener("change", syncEnabled);
-    reducedMotion.addEventListener("change", syncEnabled);
+    reducedMotionQuery.addEventListener("change", syncEnabled);
 
     return () => {
       finePointer.removeEventListener("change", syncEnabled);
-      reducedMotion.removeEventListener("change", syncEnabled);
+      reducedMotionQuery.removeEventListener("change", syncEnabled);
       document.body.classList.remove("cursor-active");
     };
   }, []);
@@ -66,15 +67,13 @@ export default function CustomCursor() {
               : "default";
 
       setMode((current) => (current === nextMode ? current : nextMode));
-      ringScale.set(
-        field ? 0 : nextMode === "view" ? 1.38 : nextMode === "knight" ? 1.22 : nextMode === "link" ? 1.45 : 1,
-      );
     };
 
     const handlePointerMove = (event: PointerEvent) => {
       pointerCoordsRef.current = { x: event.clientX, y: event.clientY };
       pointerX.set(event.clientX);
       pointerY.set(event.clientY);
+      setVisible(true);
       syncCursorTarget(event.clientX, event.clientY, event.target);
     };
 
@@ -84,30 +83,69 @@ export default function CustomCursor() {
       syncCursorTarget(x, y);
     };
 
+    const handlePointerDown = () => pressScale.set(0.84);
+    const handlePointerUp = () => pressScale.set(1);
+    const handlePointerLeave = () => {
+      setVisible(false);
+      pressScale.set(1);
+    };
+    const handlePointerEnter = () => setVisible(true);
+
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
     window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("pointerdown", handlePointerDown, { passive: true });
+    window.addEventListener("pointerup", handlePointerUp, { passive: true });
+    window.addEventListener("blur", handlePointerLeave);
+    document.documentElement.addEventListener("pointerleave", handlePointerLeave);
+    document.documentElement.addEventListener("pointerenter", handlePointerEnter);
+
     return () => {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("blur", handlePointerLeave);
+      document.documentElement.removeEventListener("pointerleave", handlePointerLeave);
+      document.documentElement.removeEventListener("pointerenter", handlePointerEnter);
     };
-  }, [enabled, pointerX, pointerY, ringScale]);
+  }, [enabled, pointerX, pointerY, pressScale]);
 
   if (!enabled || reduceMotion) return null;
+
+  const showRing = visible && !overFormField;
+  const showDot = showRing && mode !== "view" && mode !== "knight";
 
   return (
     <>
       <motion.div
         aria-hidden="true"
         className={`custom-cursor-ring custom-cursor-ring--${mode}${overLightSurface ? " custom-cursor-ring--light" : ""}`}
-        style={{ x: ringX, y: ringY, scale: ringScale, opacity: overFormField ? 0 : 1 }}
+        style={{
+          x: ringX,
+          y: ringY,
+          scale: pressScale,
+          opacity: showRing ? 1 : 0,
+        }}
       >
-        {mode === "view" && content.cursor.view}
-        {mode === "knight" && <ChessPiece name="knight" />}
+        {mode === "view" && (
+          <>
+            <span className="custom-cursor-corner custom-cursor-corner--tl" />
+            <span className="custom-cursor-corner custom-cursor-corner--tr" />
+            <span className="custom-cursor-corner custom-cursor-corner--bl" />
+            <span className="custom-cursor-corner custom-cursor-corner--br" />
+            <ArrowUpRight className="custom-cursor-arrow" size={16} strokeWidth={2} />
+          </>
+        )}
+        {mode === "knight" && <ChessPiece className="custom-cursor-knight" name="knight" />}
       </motion.div>
       <motion.div
         aria-hidden="true"
-        className={`custom-cursor-dot${overLightSurface ? " custom-cursor-dot--light" : ""}`}
-        style={{ x: pointerX, y: pointerY, opacity: overFormField ? 0 : 1 }}
+        className={`custom-cursor-dot${overLightSurface ? " custom-cursor-dot--light" : ""}${mode === "link" ? " custom-cursor-dot--link" : ""}`}
+        style={{
+          x: pointerX,
+          y: pointerY,
+          opacity: showDot ? 1 : 0,
+        }}
       />
     </>
   );

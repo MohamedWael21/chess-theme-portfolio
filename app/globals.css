@@ -682,66 +682,134 @@ button {
 }
 
 .custom-cursor-ring {
-  width: 2.6rem;
-  height: 2.6rem;
-  border: 1px solid rgb(238 238 210 / 76%);
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid rgb(238 238 210 / 48%);
+  background: transparent;
   color: #eeeed2;
-  font-size: 0.56rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  mix-blend-mode: difference;
-}
-
-.custom-cursor-ring--view {
-  width: 3.8rem;
-  height: 3.8rem;
-  border-color: #81b64c;
-  background: #81b64c;
-  color: #262421;
-  mix-blend-mode: normal;
-}
-
-.custom-cursor-ring--knight {
-  width: 3.3rem;
-  height: 3.3rem;
-  border-color: #81b64c;
-  color: #81b64c;
-  mix-blend-mode: normal;
-}
-
-.custom-cursor-ring--knight svg {
-  width: 1.5rem;
-  height: 1.5rem;
+  transition:
+    width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    opacity 160ms ease;
 }
 
 .custom-cursor-ring--link {
+  width: 1.75rem;
+  height: 1.75rem;
   border-color: #81b64c;
+  background: rgb(129 182 76 / 10%);
+}
+
+.custom-cursor-ring--view {
+  width: 2.95rem;
+  height: 2.95rem;
+  border-color: transparent;
+  border-radius: 0.25rem;
+  background: rgb(38 36 33 / 44%);
+  color: #81b64c;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.custom-cursor-corner {
+  position: absolute;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-color: currentColor;
+  border-style: solid;
+  border-width: 0;
+}
+
+.custom-cursor-corner--tl {
+  top: 0;
+  left: 0;
+  border-top-width: 1.5px;
+  border-left-width: 1.5px;
+}
+
+.custom-cursor-corner--tr {
+  top: 0;
+  right: 0;
+  border-top-width: 1.5px;
+  border-right-width: 1.5px;
+}
+
+.custom-cursor-corner--bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 1.5px;
+  border-left-width: 1.5px;
+}
+
+.custom-cursor-corner--br {
+  right: 0;
+  bottom: 0;
+  border-right-width: 1.5px;
+  border-bottom-width: 1.5px;
+}
+
+.custom-cursor-arrow {
+  display: block;
+}
+
+.custom-cursor-ring--knight {
+  width: 2.85rem;
+  height: 2.85rem;
+  border-color: #81b64c;
+  background: rgb(38 36 33 / 52%);
+  color: #81b64c;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.custom-cursor-knight {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 .custom-cursor-ring--light {
-  border-color: rgb(38 36 33 / 72%);
+  border-color: rgb(38 36 33 / 44%);
   color: #262421;
-  mix-blend-mode: normal;
 }
 
 .custom-cursor-ring--light.custom-cursor-ring--link {
   border-color: #4a6b2a;
+  background: rgb(74 107 42 / 12%);
 }
 
 .custom-cursor-ring--light.custom-cursor-ring--view {
+  border-color: transparent;
+  background: rgb(238 238 210 / 64%);
+  color: #4a6b2a;
+}
+
+.custom-cursor-ring--light.custom-cursor-ring--knight {
   border-color: #4a6b2a;
-  background: #4a6b2a;
-  color: #eeeed2;
+  background: rgb(238 238 210 / 72%);
+  color: #4a6b2a;
 }
 
 .custom-cursor-dot {
-  width: 0.35rem;
-  height: 0.35rem;
+  width: 0.34rem;
+  height: 0.34rem;
   background: #81b64c;
+  transition: background-color 180ms ease, opacity 140ms ease;
+}
+
+.custom-cursor-dot--link {
+  background: #eeeed2;
 }
 
 .custom-cursor-dot--light {
   background: #4a6b2a;
+}
+
+.custom-cursor-dot--light.custom-cursor-dot--link {
+  background: #262421;
 }
 
 .cursor-active,
