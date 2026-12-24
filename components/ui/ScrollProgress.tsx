@@ -8,40 +8,128 @@ import {
   useScroll,
   useTransform,
 } from "motion/react";
-import { useRef, useState } from "react";
-import ChessPiece from "@/components/pieces/ChessPiece";
+import { useEffect, useRef, useState } from "react";
+import ChessPiece, { type PieceName } from "@/components/pieces/ChessPiece";
 import { content } from "@/data/content";
 
-const squares = Array.from({ length: 24 }, (_, index) => index);
-const sectionPieces = ["pawn", "rook", "knight", "bishop", "king", "rook", "queen"] as const;
+const boardSquares = Array.from({ length: 24 }, (_, index) => index);
+
+type SectionStop = {
+  id: string;
+  label: string;
+  piece: PieceName;
+};
+
+const sectionStops: SectionStop[] = [
+  { id: "home", label: "Home", piece: "pawn" },
+  { id: "about", label: "About", piece: "pawn" },
+  { id: "projects", label: content.sections.projects, piece: "rook" },
+  { id: "more", label: content.sections.more, piece: "knight" },
+  { id: "skills", label: content.sections.skills, piece: "bishop" },
+  { id: "education", label: content.sections.education, piece: "king" },
+  { id: "contact", label: content.sections.contact, piece: "queen" },
+];
 
 export default function ScrollProgress() {
   const progressBarRef = useRef<HTMLDivElement>(null);
-  const pieceTrackRef = useRef<HTMLDivElement>(null);
-  const [hasScrolled, setHasScrolled] = useState(false);
-  const [activePieceIndex, setActivePieceIndex] = useState(0);
-  const hasScrolledRef = useRef(false);
-  const activePieceIndexRef = useRef(0);
-  const reducedMotion = useReducedMotion();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isLightSurface, setIsLightSurface] = useState(false);
+  const [stopPositions, setStopPositions] = useState<number[]>(
+    sectionStops.map((_, index) => index / (sectionStops.length - 1)),
+  );
+  const reducedMotion = useReducedMotion() ?? false;
   const { scrollYProgress } = useScroll();
-  const pawnX = useTransform(scrollYProgress, [0, 1], [0, 1]);
-  const progressOpacity = useTransform(scrollYProgress, [0, 0.02], [0, 0.64]);
+
+  const medallionSize = 28;
+  const fillScaleX = useTransform(scrollYProgress, [0, 1], [0, 1]);
+  const medallionX = useTransform(
+    scrollYProgress,
+    [0, 1],
+    [0, Math.max(0, trackWidth - medallionSize)],
+  );
+
+  // Measure track width and real section scroll percentages
+  useEffect(() => {
+    const computePositions = () => {
+      if (trackRef.current) {
+        setTrackWidth(trackRef.current.clientWidth);
+      }
+
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      const nextPositions = sectionStops.map((stop) => {
+        const el = document.getElementById(stop.id);
+        if (!el) return 0;
+        const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY);
+        return Math.max(0, Math.min(1, top / maxScroll));
+      });
+      setStopPositions(nextPositions);
+    };
+
+    computePositions();
+    const resizeObserver = new ResizeObserver(computePositions);
+    resizeObserver.observe(document.body);
+    window.addEventListener("resize", computePositions, { passive: true });
+    window.addEventListener("load", computePositions);
+
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", computePositions);
+      window.removeEventListener("load", computePositions);
+    };
+  }, []);
+
+  // Track active section and light/dark surface at the bottom edge
+  useEffect(() => {
+    let rafId = 0;
+
+    const syncSurface = () => {
+      const sections = Array.from(document.querySelectorAll<HTMLElement>("main > section[id]"));
+      if (sections.length === 0) return;
+
+      const probeY = window.innerHeight - 18;
+      let bottomSection = sections[0];
+      for (const section of sections) {
+        const rect = section.getBoundingClientRect();
+        if (rect.top <= probeY && rect.bottom > probeY) {
+          bottomSection = section;
+        }
+      }
+
+      const nextLight = bottomSection.dataset.surface === "light";
+      setIsLightSurface((current) => (current === nextLight ? current : nextLight));
+    };
+
+    const schedule = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        syncSurface();
+      });
+    };
+
+    syncSurface();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
 
   useMotionValueEvent(scrollYProgress, "change", (progress) => {
-    const scrolled = progress > 0.001;
-    if (hasScrolledRef.current !== scrolled) {
-      hasScrolledRef.current = scrolled;
-      setHasScrolled(scrolled);
+    let nextActive = 0;
+    for (let i = 0; i < stopPositions.length; i += 1) {
+      if (progress + 0.015 >= stopPositions[i]) {
+        nextActive = i;
+      }
     }
-
-    const pieceIndex = Math.min(
-      sectionPieces.length - 1,
-      Math.floor(progress * (sectionPieces.length - 1) + 0.00001),
-    );
-    if (activePieceIndexRef.current !== pieceIndex) {
-      activePieceIndexRef.current = pieceIndex;
-      setActivePieceIndex(pieceIndex);
-    }
+    setActiveIndex((current) => (current === nextActive ? current : nextActive));
 
     const bar = progressBarRef.current;
     if (bar) {
@@ -50,43 +138,82 @@ export default function ScrollProgress() {
     }
   });
 
-  const x = useTransform(pawnX, (progress) => {
-    const width = pieceTrackRef.current?.clientWidth ?? 0;
-    return progress * Math.max(0, width - 28);
-  });
+  const handleJump = (id: string) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
+  const activePiece = sectionStops[activeIndex]?.piece ?? "pawn";
 
   return (
-    <motion.div
+    <div
       ref={progressBarRef}
       aria-label={content.progress.label}
-      aria-hidden={!hasScrolled}
       aria-valuemax={100}
       aria-valuemin={0}
       aria-valuenow={0}
-      className="scroll-progress"
+      className={`scroll-progress${isLightSurface ? " scroll-progress--light" : ""}`}
       role="progressbar"
-      style={{ opacity: progressOpacity }}
     >
-      <div className="scroll-progress__squares" aria-hidden="true">
-        {squares.map((square) => (
-          <span key={square} className="scroll-progress__square" />
-        ))}
+      {/* Full-width bottom glass rail with board pattern + green fill */}
+      <div ref={trackRef} className="scroll-progress__rail">
+        <div aria-hidden="true" className="scroll-progress__squares">
+          {boardSquares.map((square) => (
+            <span key={square} className="scroll-progress__square" />
+          ))}
+        </div>
+
+        <motion.div
+          aria-hidden="true"
+          className="scroll-progress__fill"
+          style={{ scaleX: fillScaleX }}
+        />
+
+        {/* Clickable section notch markers */}
+        <div className="scroll-progress__notches">
+          {sectionStops.map((stop, index) => {
+            const pct = (stopPositions[index] ?? 0) * 100;
+            const isReached = index <= activeIndex;
+            return (
+              <button
+                key={stop.id}
+                aria-label={`Jump to ${stop.label}`}
+                className={`scroll-progress__notch${isReached ? " scroll-progress__notch--reached" : ""}`}
+                onClick={() => handleJump(stop.id)}
+                style={{ left: `${pct}%` }}
+                type="button"
+              >
+                <span aria-hidden="true" className="scroll-progress__notch-dot" />
+                <span className="scroll-progress__tooltip">{stop.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div ref={pieceTrackRef} className="scroll-progress__piece-track" aria-hidden="true">
-        <motion.span className="scroll-progress__piece" style={{ x }}>
-          <AnimatePresence initial={false} mode="wait">
-            <motion.span
-              key={sectionPieces[activePieceIndex]}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.8, y: reducedMotion ? 0 : -3 }}
-              initial={{ opacity: 0, scale: reducedMotion ? 1 : 0.8, y: reducedMotion ? 0 : 3 }}
-              transition={{ duration: reducedMotion ? 0.12 : 0.2 }}
-            >
-              <ChessPiece name={sectionPieces[activePieceIndex]} />
-            </motion.span>
-          </AnimatePresence>
-        </motion.span>
-      </div>
-    </motion.div>
+
+      {/* Framed chess piece medallion riding the leading edge */}
+      <motion.div
+        aria-hidden="true"
+        className="scroll-progress__medallion"
+        style={{ x: medallionX }}
+      >
+        <AnimatePresence initial={false} mode="wait">
+          <motion.span
+            key={activePiece}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            className="scroll-progress__piece-inner"
+            exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.72, y: reducedMotion ? 0 : -2 }}
+            initial={{ opacity: 0, scale: reducedMotion ? 1 : 0.72, y: reducedMotion ? 0 : 2 }}
+            transition={{ duration: reducedMotion ? 0.08 : 0.18 }}
+          >
+            <ChessPiece className="scroll-progress__piece-svg" name={activePiece} />
+          </motion.span>
+        </AnimatePresence>
+      </motion.div>
+    </div>
   );
 }

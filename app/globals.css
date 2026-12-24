@@ -16,6 +16,7 @@
   color-scheme: dark;
   --page-gutter: clamp(1.25rem, 5.2vw, 5.5rem);
   --nav-height: 5.5rem;
+  --progress-clearance: 2.5rem;
 }
 
 * {
@@ -87,7 +88,7 @@ button {
   max-height: 100svh;
   align-items: center;
   overflow: hidden;
-  padding: calc(var(--nav-height) + 2rem) var(--page-gutter) 2rem;
+  padding: calc(var(--nav-height) + 2rem) var(--page-gutter) calc(2rem + var(--progress-clearance));
   scroll-snap-align: start;
   scroll-snap-stop: normal;
   isolation: isolate;
@@ -599,13 +600,32 @@ button {
 
 .scroll-progress {
   position: fixed;
-  z-index: 18;
+  z-index: 25;
   right: 0;
   bottom: 0;
   left: 0;
   width: 100%;
-  height: 2px;
+  height: 0.45rem;
   pointer-events: none;
+}
+
+.scroll-progress__rail {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-top: 1px solid rgb(238 238 210 / 22%);
+  background: rgb(38 36 33 / 92%);
+  box-shadow: 0 -4px 16px rgb(0 0 0 / 28%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+  transition: border-color 220ms ease, background-color 220ms ease, box-shadow 220ms ease;
+}
+
+.scroll-progress--light .scroll-progress__rail {
+  border-top-color: rgb(38 36 33 / 22%);
+  background: rgb(238 238 210 / 92%);
+  box-shadow: 0 -4px 14px rgb(38 36 33 / 12%);
 }
 
 .scroll-progress__squares {
@@ -614,11 +634,7 @@ button {
   display: grid;
   overflow: hidden;
   grid-template-columns: repeat(24, minmax(0, 1fr));
-}
-
-.scroll-progress__piece-track {
-  position: absolute;
-  inset: 0;
+  opacity: 0.42;
 }
 
 .scroll-progress__square:nth-child(odd) {
@@ -629,28 +645,151 @@ button {
   background: #262421;
 }
 
-.scroll-progress__piece {
+.scroll-progress--light .scroll-progress__square:nth-child(even) {
+  background: #d9d8ba;
+}
+
+.scroll-progress__fill {
   position: absolute;
-  bottom: 100%;
+  inset: 0;
+  background: linear-gradient(90deg, #628c3a, #81b64c 70%, #a0ce6c);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.scroll-progress--light .scroll-progress__fill {
+  background: linear-gradient(90deg, #3b5920, #4a6b2a 70%, #6b9144);
+}
+
+.scroll-progress__notches {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.scroll-progress__notch {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.scroll-progress__notch:first-child {
+  transform: translate(0, -50%);
+}
+
+.scroll-progress__notch:last-child {
+  transform: translate(-100%, -50%);
+}
+
+.scroll-progress__notch-dot {
+  width: 0.36rem;
+  height: 0.36rem;
+  border-radius: 50%;
+  background: rgb(238 238 210 / 68%);
+  box-shadow: 0 0 0 1px rgb(38 36 33 / 65%);
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+.scroll-progress--light .scroll-progress__notch-dot {
+  background: rgb(38 36 33 / 48%);
+  box-shadow: 0 0 0 1px rgb(238 238 210 / 85%);
+}
+
+.scroll-progress__notch--reached .scroll-progress__notch-dot {
+  background: #eeeed2;
+}
+
+.scroll-progress__notch:hover .scroll-progress__notch-dot,
+.scroll-progress__notch:focus-visible .scroll-progress__notch-dot {
+  transform: scale(1.65);
+  background: #a0ce6c;
+}
+
+.scroll-progress__tooltip {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 50%;
+  padding: 0.24rem 0.55rem;
+  border: 1px solid rgb(129 182 76 / 55%);
+  border-radius: 0.3rem;
+  background: #262421;
+  color: #eeeed2;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.scroll-progress__notch:first-child .scroll-progress__tooltip {
+  left: 0;
+  transform: translate(0, 4px);
+}
+
+.scroll-progress__notch:last-child .scroll-progress__tooltip {
+  right: 0;
+  left: auto;
+  transform: translate(0, 4px);
+}
+
+.scroll-progress__notch:hover .scroll-progress__tooltip,
+.scroll-progress__notch:focus-visible .scroll-progress__tooltip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.scroll-progress__notch:first-child:hover .scroll-progress__tooltip,
+.scroll-progress__notch:first-child:focus-visible .scroll-progress__tooltip,
+.scroll-progress__notch:last-child:hover .scroll-progress__tooltip,
+.scroll-progress__notch:last-child:focus-visible .scroll-progress__tooltip {
+  transform: translate(0, 0);
+}
+
+.scroll-progress__medallion {
+  position: absolute;
+  bottom: calc(100% + 0.15rem);
   left: 0;
   display: grid;
   width: 1.75rem;
   height: 1.75rem;
   place-items: center;
+  border: 1.5px solid #81b64c;
+  border-radius: 50%;
+  background: #262421;
   color: #eeeed2;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 38%);
+  pointer-events: none;
+  transition: border-color 220ms ease, background-color 220ms ease, color 220ms ease;
+  will-change: transform;
 }
 
-.scroll-progress__piece svg {
-  width: 1.4rem;
-  height: 1.4rem;
-  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 65%));
+.scroll-progress--light .scroll-progress__medallion {
+  border-color: #262421;
+  background: #4a6b2a;
+  color: #eeeed2;
+  box-shadow: 0 3px 10px rgb(38 36 33 / 28%);
 }
 
-.scroll-progress__piece > span {
-  position: absolute;
-  inset: 0;
+.scroll-progress__piece-inner {
   display: grid;
   place-items: center;
+}
+
+.scroll-progress__piece-svg {
+  width: 0.95rem;
+  height: 0.95rem;
 }
 
 .empty-section {
@@ -1289,7 +1428,7 @@ button {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.35rem;
-  padding: clamp(1.25rem, 2.8svh, 2rem) clamp(1rem, 2.5vw, var(--page-gutter));
+  padding: clamp(1.25rem, 2.8svh, 2rem) clamp(1rem, 2.5vw, var(--page-gutter)) calc(clamp(1.25rem, 2.8svh, 2rem) + var(--progress-clearance));
   border-right: 1px solid rgb(38 36 33 / 14%);
   background: #eeeed2;
   cursor: default;
@@ -1313,7 +1452,7 @@ button {
 
 .about__fact-piece {
   position: absolute;
-  bottom: 0.6rem;
+  bottom: calc(0.6rem + var(--progress-clearance));
   right: 1.1rem;
   width: clamp(2.8rem, 5.5svh, 4rem);
   height: clamp(2.8rem, 5.5svh, 4rem);
@@ -1421,7 +1560,7 @@ button {
   }
 
   .about__fact {
-    padding: 1.1rem 0.75rem;
+    padding: 1.1rem 0.75rem calc(1.1rem + var(--progress-clearance));
   }
 
   .about__fact-label {
@@ -1598,7 +1737,7 @@ button {
   max-height: 100svh;
   justify-content: center;
   gap: clamp(1rem, 2.5svh, 1.75rem);
-  padding: calc(var(--nav-height) + 1rem) var(--page-gutter) 2.5rem;
+  padding: calc(var(--nav-height) + 1rem) var(--page-gutter) calc(2rem + var(--progress-clearance));
 }
 
 /* ── section header ─────────────────────────────────────────── */
@@ -2100,7 +2239,7 @@ button {
   z-index: 1;
   width: min(100%, 1440px);
   margin-inline: auto;
-  padding: clamp(2.5rem, 6svh, 4.5rem) var(--page-gutter) clamp(4rem, 9svh, 6.5rem);
+  padding: clamp(2.5rem, 6svh, 4.5rem) var(--page-gutter) calc(clamp(4rem, 9svh, 6.5rem) + var(--progress-clearance));
 }
 
 .more__header {
@@ -2482,7 +2621,7 @@ button {
   z-index: 2;
   width: min(100%, 1440px);
   margin-inline: auto;
-  padding: clamp(2.5rem, 6svh, 4.5rem) var(--page-gutter) clamp(4.25rem, 9svh, 6.5rem);
+  padding: clamp(2.5rem, 6svh, 4.5rem) var(--page-gutter) calc(clamp(4.25rem, 9svh, 6.5rem) + var(--progress-clearance));
 }
 
 .skills__header {
@@ -2684,7 +2823,7 @@ button {
 .education__inner {
   width: min(100%, 1160px);
   margin-inline: auto;
-  padding: clamp(3rem, 7svh, 5rem) var(--page-gutter) clamp(4.5rem, 10svh, 7rem);
+  padding: clamp(3rem, 7svh, 5rem) var(--page-gutter) calc(clamp(4.5rem, 10svh, 7rem) + var(--progress-clearance));
 }
 
 .education__header {
@@ -3366,7 +3505,7 @@ button {
   gap: 1.25rem 2rem;
   margin-top: clamp(3.5rem, 8svh, 5.5rem);
   padding-top: 1.5rem;
-  padding-bottom: 1.5rem;
+  padding-bottom: calc(1.5rem + var(--progress-clearance));
   border-top: 1px solid rgb(238 238 210 / 12%);
 }
 
