@@ -33,6 +33,7 @@ const sectionStops: SectionStop[] = [
 export default function ScrollProgress() {
   const progressBarRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const lastPercentRef = useRef(-1);
   const [trackWidth, setTrackWidth] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isLightSurface, setIsLightSurface] = useState(false);
@@ -52,10 +53,11 @@ export default function ScrollProgress() {
 
   // Measure track width and real section scroll percentages
   useEffect(() => {
+    let rafId = 0;
+
     const computePositions = () => {
-      if (trackRef.current) {
-        setTrackWidth(trackRef.current.clientWidth);
-      }
+      const nextWidth = trackRef.current?.clientWidth ?? 0;
+      setTrackWidth((current) => (current === nextWidth ? current : nextWidth));
 
       const maxScroll = Math.max(
         1,
@@ -67,30 +69,46 @@ export default function ScrollProgress() {
         const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY);
         return Math.max(0, Math.min(1, top / maxScroll));
       });
-      setStopPositions(nextPositions);
+      setStopPositions((current) => {
+        if (
+          current.length === nextPositions.length &&
+          current.every((val, i) => Math.abs(val - nextPositions[i]) < 0.001)
+        ) {
+          return current;
+        }
+        return nextPositions;
+      });
+    };
+
+    const scheduleCompute = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        computePositions();
+      });
     };
 
     computePositions();
-    const resizeObserver = new ResizeObserver(computePositions);
+    const resizeObserver = new ResizeObserver(scheduleCompute);
     resizeObserver.observe(document.body);
-    window.addEventListener("resize", computePositions, { passive: true });
-    window.addEventListener("load", computePositions);
+    window.addEventListener("resize", scheduleCompute, { passive: true });
+    window.addEventListener("load", scheduleCompute);
 
     return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
-      window.removeEventListener("resize", computePositions);
-      window.removeEventListener("load", computePositions);
+      window.removeEventListener("resize", scheduleCompute);
+      window.removeEventListener("load", scheduleCompute);
     };
   }, []);
 
   // Track active section and light/dark surface at the bottom edge
   useEffect(() => {
     let rafId = 0;
+    const sections = Array.from(document.querySelectorAll<HTMLElement>("main > section[id]"));
+    if (sections.length === 0) return;
 
     const syncSurface = () => {
-      const sections = Array.from(document.querySelectorAll<HTMLElement>("main > section[id]"));
-      if (sections.length === 0) return;
-
       const probeY = window.innerHeight - 18;
       let bottomSection = sections[0];
       for (const section of sections) {
@@ -131,10 +149,14 @@ export default function ScrollProgress() {
     }
     setActiveIndex((current) => (current === nextActive ? current : nextActive));
 
-    const bar = progressBarRef.current;
-    if (bar) {
-      bar.setAttribute("aria-valuenow", String(Math.round(progress * 100)));
-      bar.setAttribute("aria-valuetext", `${Math.round(progress * 100)}%`);
+    const percent = Math.round(progress * 100);
+    if (percent !== lastPercentRef.current) {
+      lastPercentRef.current = percent;
+      const bar = progressBarRef.current;
+      if (bar) {
+        bar.setAttribute("aria-valuenow", String(percent));
+        bar.setAttribute("aria-valuetext", `${percent}%`);
+      }
     }
   });
 

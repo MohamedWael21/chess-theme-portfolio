@@ -8,6 +8,7 @@ import {
   useScroll,
   useSpring,
   useTransform,
+  type MotionValue,
 } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import ChessPiece from "@/components/pieces/ChessPiece";
@@ -40,7 +41,7 @@ const PIECE_CONFIGS: PieceConfig[] = [
   { piece: "pawn",   depth: 2, top: "88%", left: "72%", size: "4.5rem", opacity: 0.09,  rotate: -20 },
 ];
 
-const PARALLAX_SPEEDS = [0.06, 0.14, 0.24] as const;
+const PARALLAX_RANGES = [54, 126, 216] as const;
 const MINI_BOARD      = Array.from({ length: 16 }, (_, i) => i);
 const FLIP_SQUARES    = Array.from({ length: 8  }, (_, i) => i);
 const FACT_PIECES: PieceName[] = ["bishop", "rook", "knight"];
@@ -152,36 +153,43 @@ function FactSquare({ value, label, piece, index, visible, reduced }: FactProps)
 
 type FloatingPieceProps = {
   config: PieceConfig;
-  scrollOffset: number;
-  pointerX: number;
-  pointerY: number;
+  sectionProgress: MotionValue<number>;
+  pointerX: MotionValue<number>;
+  pointerY: MotionValue<number>;
   reduced: boolean;
 };
 
-function FloatingPiece({ config, scrollOffset, pointerX, pointerY, reduced }: FloatingPieceProps) {
-  const speed    = PARALLAX_SPEEDS[config.depth];
-  const parallaxY = reduced ? 0 : scrollOffset * speed;
-  const dx        = pointerX - 0.5;
-  const dy        = pointerY - 0.5;
-  const tiltX     = reduced ? 0 : dy * -8 * (1 + config.depth * 0.4);
-  const tiltY     = reduced ? 0 : dx *  8 * (1 + config.depth * 0.4);
+function FloatingPiece({
+  config,
+  sectionProgress,
+  pointerX,
+  pointerY,
+  reduced,
+}: FloatingPieceProps) {
+  const range = PARALLAX_RANGES[config.depth];
+  const parallaxY = useTransform(sectionProgress, [0, 1], [-range, range]);
+  const tiltFactor = 8 * (1 + config.depth * 0.4);
+  const tiltX = useTransform(pointerY, [0, 1], [tiltFactor, -tiltFactor]);
+  const tiltY = useTransform(pointerX, [0, 1], [-tiltFactor, tiltFactor]);
 
   return (
-    <div
+    <motion.div
       aria-hidden="true"
       className="about__bg-piece"
       style={{
-        top:       config.top,
-        left:      config.left,
-        width:     config.size,
-        height:    config.size,
-        opacity:   config.opacity,
-        transform: `translateY(${parallaxY}px) rotate(${config.rotate}deg) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`,
-        transition: reduced ? "none" : "transform 0.08s linear",
+        top: config.top,
+        left: config.left,
+        width: config.size,
+        height: config.size,
+        opacity: config.opacity,
+        y: reduced ? 0 : parallaxY,
+        rotate: config.rotate,
+        rotateX: reduced ? 0 : tiltX,
+        rotateY: reduced ? 0 : tiltY,
       }}
     >
       <ChessPiece name={config.piece} className="about__bg-piece-svg" />
-    </div>
+    </motion.div>
   );
 }
 
@@ -203,22 +211,27 @@ export default function About() {
   const factsInView   = useInView(factsRef,    { margin: "-5%  0px -5%  0px" });
   const cardInView    = useInView(cardRef,     { margin: "-5%  0px -5%  0px" });
 
-  // parallax: track how far the section has scrolled past the viewport top
-  const { scrollY } = useScroll();
-  const [scrollOffset, setScrollOffset] = useState(0);
+  const [showBgPieces, setShowBgPieces] = useState(false);
 
   useEffect(() => {
-    if (reduced) return;
-    return scrollY.on("change", (val) => {
-      const rect = sectionRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      // offset relative to section top
-      setScrollOffset(-(rect.top));
-    });
-  }, [scrollY, reduced]);
+    const mq = window.matchMedia("(min-width: 681px)");
+    const sync = () => setShowBgPieces(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
-  // pointer position (normalised 0–1) for tilt-away on bg pieces
-  const [pointer, setPointer] = useState({ x: 0.5, y: 0.5 });
+  // parallax: pure MotionValue scroll progress — zero React re-renders on scroll
+  const { scrollYProgress: sectionProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+
+  // pointer position (normalised 0–1) for tilt-away on bg pieces without re-renders
+  const rawPointerX = useMotionValue(0.5);
+  const rawPointerY = useMotionValue(0.5);
+  const pointerX = useSpring(rawPointerX, { stiffness: 180, damping: 28, mass: 0.3 });
+  const pointerY = useSpring(rawPointerY, { stiffness: 180, damping: 28, mass: 0.3 });
 
   // card 3-D tilt
   const cardTiltX = useSpring(0, { stiffness: 180, damping: 24 });
@@ -240,14 +253,15 @@ export default function About() {
       className="about"
       data-surface="light"
       onPointerMove={(e) => {
-        if (reduced || e.pointerType !== "mouse") return;
+        if (reduced || !showBgPieces || e.pointerType !== "mouse") return;
         const rect = e.currentTarget.getBoundingClientRect();
-        setPointer({
-          x: (e.clientX - rect.left) / rect.width,
-          y: (e.clientY - rect.top)  / rect.height,
-        });
+        rawPointerX.set((e.clientX - rect.left) / rect.width);
+        rawPointerY.set((e.clientY - rect.top) / rect.height);
       }}
-      onPointerLeave={() => setPointer({ x: 0.5, y: 0.5 })}
+      onPointerLeave={() => {
+        rawPointerX.set(0.5);
+        rawPointerY.set(0.5);
+      }}
     >
       {/* ── transition strip ── */}
       <div className="about__flip-strip" aria-hidden="true">
@@ -263,17 +277,18 @@ export default function About() {
         ))}
       </div>
 
-      {/* ── background pieces ── */}
-      {PIECE_CONFIGS.map((cfg, i) => (
-        <FloatingPiece
-          key={i}
-          config={cfg}
-          scrollOffset={scrollOffset}
-          pointerX={pointer.x}
-          pointerY={pointer.y}
-          reduced={reduced}
-        />
-      ))}
+      {/* ── background pieces (desktop/tablet only) ── */}
+      {showBgPieces &&
+        PIECE_CONFIGS.map((cfg, i) => (
+          <FloatingPiece
+            key={i}
+            config={cfg}
+            sectionProgress={sectionProgress}
+            pointerX={pointerX}
+            pointerY={pointerY}
+            reduced={reduced}
+          />
+        ))}
 
       {/* ── main content ── */}
       <div className="about__inner">

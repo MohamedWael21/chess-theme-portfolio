@@ -35,21 +35,22 @@ export default function Navigation() {
   const { scrollY } = useScroll();
 
   useMotionValueEvent(scrollY, "change", (latest) => {
-    const difference = latest - previousScrollY.current;
-    if (Math.abs(difference) > 4) {
-      if (latest > 120 && difference > 0) setHidden(true);
-      else if (difference < 0 || latest <= 120) setHidden(false);
-      previousScrollY.current = latest;
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const clamped = Math.max(0, Math.min(latest, maxScroll));
+    const difference = clamped - previousScrollY.current;
+    if (Math.abs(difference) > 6) {
+      if (clamped > 120 && difference > 0) setHidden(true);
+      else if (difference < 0 || clamped <= 120) setHidden(false);
+      previousScrollY.current = clamped;
     }
   });
 
   useEffect(() => {
     let rafId = 0;
+    const sections = Array.from(document.querySelectorAll<HTMLElement>("main > section[id]"));
+    if (sections.length === 0) return;
 
     const updateNavState = () => {
-      const sections = Array.from(document.querySelectorAll<HTMLElement>("main > section[id]"));
-      if (sections.length === 0) return;
-
       const activeProbeY = Math.min(window.innerHeight * 0.32, 260);
       const surfaceProbeY = 44;
 
