@@ -127,9 +127,17 @@ export default function AboutEducation() {
             whileInView={{ opacity: 1, y: 0 }}
           >
             <div className="ae-profile">
-              <div aria-label={c.card.boardLabel} className="ae-profile__board" role="img">
+              <div
+                aria-label={c.card.boardLabel}
+                className="ae-profile__board"
+                role="img"
+              >
                 {MINI_BOARD.map((sq) => (
-                  <span key={sq} aria-hidden="true" className="ae-profile__sq" />
+                  <span
+                    key={sq}
+                    aria-hidden="true"
+                    className="ae-profile__sq"
+                  />
                 ))}
                 <span aria-hidden="true" className="ae-profile__initials">
                   {c.card.initials}
@@ -169,24 +177,34 @@ export default function AboutEducation() {
           <motion.div
             className="about-edu__edu-col"
             initial={reduced ? false : { opacity: 0, y: 20 }}
-            transition={{ duration: 0.5, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            transition={{
+              duration: 0.5,
+              delay: 0.08,
+              ease: [0.22, 1, 0.36, 1],
+            }}
             viewport={{ once: true, amount: 0.2 }}
             whileInView={{ opacity: 1, y: 0 }}
           >
             <h3 className="ae-edu__heading">{c.educationHeading}</h3>
             <ol className="ae-timeline">
               {education.map((entry) => (
-                <li key={`${entry.school}-${entry.period}`} className="ae-timeline__item">
+                <li
+                  key={`${entry.school}-${entry.period}`}
+                  className="ae-timeline__item"
+                >
                   <span aria-hidden="true" className="ae-timeline__node">
-                    <ChessPiece className="ae-timeline__piece" name={entry.piece} />
+                    <ChessPiece
+                      className="ae-timeline__piece"
+                      name={entry.piece}
+                    />
                   </span>
                   <div className="ae-timeline__card">
                     <div className="ae-timeline__top">
-                      <span className="ae-timeline__period">{entry.period}</span>
-                      <span
-                        className={`ae-timeline__status${entry.status === "In progress" ? " ae-timeline__status--active" : ""}`}
-                      >
-                        {entry.status}
+                      <span className="ae-timeline__period">
+                        {entry.period}
+                      </span>
+                      <span className="ae-timeline__status">
+                        {String(entry.status)}
                       </span>
                     </div>
                     <h4 className="ae-timeline__school">{entry.school}</h4>
