@@ -225,7 +225,7 @@ export const education = [
     school: "Information Technology Institute (ITI)",
     title: "9-month diploma in Web and User Interface",
     period: "10/2025 – 08/2026",
-    status: "In progress",
+    status: "Graduated",
     piece: "queen" as PieceName,
   },
   {
