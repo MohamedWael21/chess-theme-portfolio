@@ -116,6 +116,7 @@ button {
   align-items: center;
   margin-inline: auto;
   grid-template-columns: minmax(0, 0.95fr) minmax(420px, 1.05fr);
+  pointer-events: none;
 }
 
 .hero__copy {
@@ -123,6 +124,7 @@ button {
   z-index: 3;
   max-width: 720px;
   padding-block: 1.5rem;
+  pointer-events: auto;
 }
 
 .hero__eyebrow {
@@ -182,10 +184,10 @@ button {
 .hero__visual {
   position: absolute;
   inset: -8% -6% -5% 38%;
-  z-index: -1;
+  z-index: 1;
   overflow: visible;
   perspective: 1200px;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .hero__board-wrap {
@@ -195,6 +197,7 @@ button {
   width: min(64vw, 760px);
   aspect-ratio: 1;
   transform-style: preserve-3d;
+  pointer-events: none;
 }
 
 .hero__board-stack {
@@ -202,6 +205,7 @@ button {
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
+  pointer-events: auto;
 }
 
 .hero__board {
@@ -217,22 +221,23 @@ button {
   box-shadow: 0 3rem 7rem rgb(0 0 0 / 28%);
   -webkit-mask-image: radial-gradient(
     ellipse at center,
-    #000 43%,
-    rgb(0 0 0 / 94%) 56%,
-    rgb(0 0 0 / 72%) 68%,
-    rgb(0 0 0 / 28%) 83%,
+    #000 52%,
+    rgb(0 0 0 / 94%) 64%,
+    rgb(0 0 0 / 72%) 76%,
+    rgb(0 0 0 / 28%) 89%,
     transparent 100%
   );
   mask-image: radial-gradient(
     ellipse at center,
-    #000 43%,
-    rgb(0 0 0 / 94%) 56%,
-    rgb(0 0 0 / 72%) 68%,
-    rgb(0 0 0 / 28%) 83%,
+    #000 52%,
+    rgb(0 0 0 / 94%) 64%,
+    rgb(0 0 0 / 72%) 76%,
+    rgb(0 0 0 / 28%) 89%,
     transparent 100%
   );
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
+  pointer-events: auto;
   transform: translateZ(0);
   transform-style: flat;
 }
@@ -266,8 +271,11 @@ button {
 }
 
 .hero__board-square:hover {
-  background: #eeeed2;
   filter: brightness(1.08);
+}
+
+.hero__board-square--current {
+  cursor: pointer;
 }
 
 .hero__board-square--landed {
@@ -277,18 +285,34 @@ button {
 
 .hero__board-square--legal {
   cursor: pointer;
+  box-shadow: inset 0 0 0 2px rgb(160 206 108 / 52%);
 }
 
 .hero__board-square--legal:hover {
   background: #a0ce6c;
+  box-shadow: inset 0 0 0 2px rgb(238 238 210 / 78%);
+  filter: brightness(1.04);
+}
+
+@keyframes move-dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .hero__move-dot {
-  width: 13%;
+  width: 22%;
   aspect-ratio: 1;
+  border: 2px solid rgb(38 36 33 / 28%);
   border-radius: 50%;
-  background: rgb(238 238 210 / 86%);
-  box-shadow: 0 0 1rem rgb(238 238 210 / 34%);
+  background: rgb(238 238 210 / 92%);
+  box-shadow: 0 0 1rem rgb(238 238 210 / 42%);
+  animation: move-dot-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   pointer-events: none;
 }
 
@@ -326,18 +350,19 @@ button {
   height: 100%;
   place-items: center;
   border: 0;
-  border-radius: 0;
+  border-radius: 0.35rem;
   background: transparent;
   padding: 0;
   color: #81b64c;
   cursor: pointer;
+  pointer-events: auto;
   transform-origin: center bottom;
   will-change: transform;
 }
 
 .hero__knight-control:focus-visible {
   outline: 2px solid #eeeed2;
-  outline-offset: -0.2rem;
+  outline-offset: 0.1rem;
 }
 
 .hero__knight-shape {

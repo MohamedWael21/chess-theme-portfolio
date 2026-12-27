@@ -68,21 +68,26 @@ function getKnightMoves(square: BoardSquare, minimumFile: number, maximumFile: n
 
 export default function Hero() {
   const sectionRef = useRef<HTMLElement>(null);
+  const boardStackRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion() ?? false;
   const initialSquare = reducedMotion ? finalReducedMotionSquare : startingSquare;
   const [isVisible, setIsVisible] = useState(false);
   const [isCompactBoard, setIsCompactBoard] = useState(false);
   const [hoveringKnight, setHoveringKnight] = useState(false);
+  const [movesHoverActive, setMovesHoverActive] = useState(false);
   const [focusWithinBoard, setFocusWithinBoard] = useState(false);
-  const [touchMovesOpen, setTouchMovesOpen] = useState(false);
+  const [movesPinned, setMovesPinned] = useState(false);
   const [isJumping, setIsJumping] = useState(false);
+  const [currentSquare, setCurrentSquare] = useState<BoardSquare>(initialSquare);
   const [landedSquare, setLandedSquare] = useState<string | null>(null);
   const currentSquareRef = useRef<BoardSquare>(initialSquare);
   const landingTimerRef = useRef<number | null>(null);
   const introStartedRef = useRef(false);
+  const introDoneRef = useRef(reducedMotion);
+  const prevTargetLiftRef = useRef(0);
   const animationStopsRef = useRef<Array<() => void>>([]);
-  const currentSquare = currentSquareRef.current;
-  const interactionActive = hoveringKnight || focusWithinBoard || touchMovesOpen;
+  const interactionActive =
+    movesHoverActive || focusWithinBoard || movesPinned;
   const minFile = isCompactBoard ? 1 : 4;
   const maxFile = isCompactBoard ? 6 : 7;
 
@@ -145,6 +150,7 @@ export default function Hero() {
       });
       await trackAnimations([flight, fileMove, rankMove]);
       currentSquareRef.current = target;
+      setCurrentSquare(target);
       markLanding(target);
       const landing = animate(squash, [1, 0.78, 1], {
         duration: 0.2,
@@ -179,6 +185,7 @@ export default function Hero() {
     if (clampedFile === currentSquareRef.current.file) return;
     const adjusted = { ...currentSquareRef.current, file: clampedFile };
     currentSquareRef.current = adjusted;
+    setCurrentSquare(adjusted);
     file.set(adjusted.file);
     rank.set(adjusted.rank);
     markLanding(adjusted);
@@ -189,10 +196,13 @@ export default function Hero() {
     animationStopsRef.current.forEach((stop) => stop());
     animationStopsRef.current = [];
     currentSquareRef.current = finalReducedMotionSquare;
+    setCurrentSquare(finalReducedMotionSquare);
     file.set(finalReducedMotionSquare.file);
     rank.set(finalReducedMotionSquare.rank);
     lift.set(0);
     squash.set(1);
+    introDoneRef.current = true;
+    prevTargetLiftRef.current = 0;
     setIsJumping(false);
     markLanding(finalReducedMotionSquare);
   }, [file, lift, markLanding, rank, reducedMotion, squash]);
@@ -204,25 +214,31 @@ export default function Hero() {
 
     const runIntro = async () => {
       setIsJumping(true);
-      const drop = animate(lift, 0, {
-        duration: 0.44,
-        ease: [0.22, 1, 0.36, 1],
-      });
-      await trackAnimations([drop]);
-      if (cancelled) return;
-      markLanding(startingSquare);
-      const landing = animate(squash, [1, 0.78, 1], {
-        duration: 0.18,
-        ease: "easeOut",
-      });
-      await trackAnimations([landing]);
-
-      for (const target of openingHops) {
+      try {
+        const drop = animate(lift, 0, {
+          duration: 0.44,
+          ease: [0.22, 1, 0.36, 1],
+        });
+        await trackAnimations([drop]);
         if (cancelled) return;
-        await travelTo(target);
-      }
+        markLanding(startingSquare);
+        const landing = animate(squash, [1, 0.78, 1], {
+          duration: 0.18,
+          ease: "easeOut",
+        });
+        await trackAnimations([landing]);
 
-      if (!cancelled) setIsJumping(false);
+        for (const target of openingHops) {
+          if (cancelled) return;
+          await travelTo(target);
+        }
+      } finally {
+        if (!cancelled) {
+          introDoneRef.current = true;
+          prevTargetLiftRef.current = 0;
+          setIsJumping(false);
+        }
+      }
     };
 
     void runIntro();
@@ -248,6 +264,51 @@ export default function Hero() {
     return () => window.clearInterval(idleTimer);
   }, [interactionActive, isJumping, isVisible, maxFile, minFile, reducedMotion, travelTo]);
 
+  const wantsLift = hoveringKnight || movesPinned;
+
+  useEffect(() => {
+    if (!introDoneRef.current || reducedMotion || isJumping) return;
+    const targetLift = wantsLift ? 0.16 : 0;
+    if (targetLift === prevTargetLiftRef.current) return;
+    prevTargetLiftRef.current = targetLift;
+    const control = animate(lift, targetLift, {
+      duration: targetLift > 0 ? 0.18 : 0.22,
+      ease: [0.22, 1, 0.36, 1],
+    });
+    return () => control.stop();
+  }, [isJumping, lift, reducedMotion, wantsLift]);
+
+  useEffect(() => {
+    if (!movesPinned && !focusWithinBoard) return;
+
+    const handlePointerDownOutside = (event: PointerEvent) => {
+      if (
+        boardStackRef.current &&
+        event.target instanceof Node &&
+        !boardStackRef.current.contains(event.target)
+      ) {
+        setMovesPinned(false);
+        setMovesHoverActive(false);
+        setFocusWithinBoard(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMovesPinned(false);
+        setMovesHoverActive(false);
+        setFocusWithinBoard(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDownOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDownOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [focusWithinBoard, movesPinned]);
+
   useEffect(
     () => () => {
       animationStopsRef.current.forEach((stop) => stop());
@@ -256,12 +317,22 @@ export default function Hero() {
     [],
   );
 
+  const toggleKnightMoves = () => {
+    setMovesPinned((open) => {
+      const next = !open;
+      if (!next) setMovesHoverActive(false);
+      return next;
+    });
+  };
+
   const moveKnight = (target: BoardSquare) => {
     if (!interactionActive || isJumping || !legalMoveKeys.has(squareKey(target))) return;
+    prevTargetLiftRef.current = 0;
     setIsJumping(true);
+    setMovesPinned(false);
+    setMovesHoverActive(false);
     void travelTo(target).finally(() => {
       setIsJumping(false);
-      setTouchMovesOpen(false);
     });
   };
 
@@ -344,7 +415,7 @@ export default function Hero() {
           </motion.div>
         </motion.div>
 
-        <div className="hero__visual" data-cursor="knight">
+        <div className="hero__visual">
           <motion.div
             className="hero__board-wrap"
             initial={reducedMotion ? false : { opacity: 0.85, rotateZ: isCompactBoard ? -18 : -35, scale: 0.94 }}
@@ -353,7 +424,9 @@ export default function Hero() {
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           >
             <div
+              ref={boardStackRef}
               className="hero__board-stack"
+              data-cursor="knight"
               onBlurCapture={(event) => {
                 if (
                   !(event.relatedTarget instanceof Node) ||
@@ -362,10 +435,14 @@ export default function Hero() {
                   setFocusWithinBoard(false);
                 }
               }}
-              onFocusCapture={() => setFocusWithinBoard(true)}
+              onFocusCapture={(event) => {
+                if (event.target instanceof Element && event.target.matches(":focus-visible")) {
+                  setFocusWithinBoard(true);
+                }
+              }}
               onPointerLeave={() => {
                 setHoveringKnight(false);
-                setTouchMovesOpen(false);
+                setMovesHoverActive(false);
               }}
             >
               <div className="hero__board" role="group" aria-label={content.hero.interactiveBoardLabel}>
@@ -378,15 +455,21 @@ export default function Hero() {
                   return (
                     <button
                       key={key}
-                      aria-current={isCurrent ? "true" : undefined}
-                      aria-label={`${content.hero.moveSquareLabel} ${content.hero.squareFiles[square.file]}${content.hero.squareRanks[square.rank]}`}
+                      aria-hidden={isCurrent ? "true" : undefined}
+                      aria-label={
+                        isCurrent
+                          ? undefined
+                          : `${content.hero.moveSquareLabel} ${content.hero.squareFiles[square.file]}${content.hero.squareRanks[square.rank]}`
+                      }
                       className={[
                         "hero__board-square",
+                        isCurrent ? "hero__board-square--current" : "",
                         landedSquare === key ? "hero__board-square--landed" : "",
                         canMove ? "hero__board-square--legal" : "",
                       ].filter(Boolean).join(" ")}
                       disabled={!isCurrent && !canMove}
-                      onClick={() => moveKnight(square)}
+                      onClick={() => (isCurrent ? toggleKnightMoves() : moveKnight(square))}
+                      tabIndex={isCurrent ? -1 : undefined}
                       type="button"
                     >
                       {canMove && <span aria-hidden="true" className="hero__move-dot" />}
@@ -407,20 +490,14 @@ export default function Hero() {
                   aria-expanded={interactionActive}
                   aria-label={`${content.hero.knightControlLabel}: ${content.hero.squareFiles[currentSquare.file]}${content.hero.squareRanks[currentSquare.rank]}`}
                   className="hero__knight-control"
-                  onClick={() => setTouchMovesOpen((open) => !open)}
-                  onFocus={() => setFocusWithinBoard(true)}
-                  onPointerEnter={() => {
+                  onClick={toggleKnightMoves}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === "touch") return;
                     setHoveringKnight(true);
-                    if (!reducedMotion && !isJumping) void animate(lift, 0.16, { duration: 0.18 });
+                    setMovesHoverActive(true);
                   }}
-                  onPointerDown={(event) => {
-                    if (event.pointerType === "touch") setTouchMovesOpen(true);
-                  }}
-                  onPointerLeave={(event) => {
-                    const target = event.relatedTarget;
-                    if (target instanceof Element && target.closest(".hero__board-square--legal")) return;
+                  onPointerLeave={() => {
                     setHoveringKnight(false);
-                    if (!reducedMotion && !isJumping) void animate(lift, 0, { duration: 0.2 });
                   }}
                   style={{
                     y: knightLiftY,
