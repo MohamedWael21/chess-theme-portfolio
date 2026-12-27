@@ -21,12 +21,10 @@ type SectionStop = {
 };
 
 const sectionStops: SectionStop[] = [
-  { id: "home", label: "Home", piece: "pawn" },
-  { id: "about", label: "About", piece: "pawn" },
+  { id: "home", label: content.sections.home, piece: "pawn" },
   { id: "projects", label: content.sections.projects, piece: "rook" },
-  { id: "more", label: content.sections.more, piece: "knight" },
+  { id: "about", label: content.sections.about, piece: "knight" },
   { id: "skills", label: content.sections.skills, piece: "bishop" },
-  { id: "education", label: content.sections.education, piece: "king" },
   { id: "contact", label: content.sections.contact, piece: "queen" },
 ];
 

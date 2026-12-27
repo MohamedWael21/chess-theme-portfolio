@@ -12,8 +12,6 @@ const BOARD_SQUARES = Array.from({ length: 64 }, (_, index) => ({
   row: Math.floor(index / 8),
 }));
 
-const TRANSITION_SQUARES = Array.from({ length: 8 }, (_, index) => index);
-
 const ENTRY_OFFSETS = {
   left: { x: -34, y: 0 },
   right: { x: 34, y: 0 },
@@ -99,23 +97,8 @@ export default function Skills() {
       data-surface="light"
       id="skills"
     >
-      {/* top transition strip from #262421 More Projects */}
-      <div aria-hidden="true" className="skills__transition-strip">
-        {TRANSITION_SQUARES.map((index) => (
-          <motion.span
-            key={index}
-            className={`skills__transition-square${index % 2 === 0 ? " skills__transition-square--dark" : ""}`}
-            initial={reducedMotion ? false : { opacity: 1, scaleY: 1 }}
-            transition={{
-              duration: 0.45,
-              delay: index * 0.04,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            viewport={{ once: true, amount: 0.25 }}
-            whileInView={reducedMotion ? {} : { opacity: 0, scaleY: 0 }}
-          />
-        ))}
-      </div>
+      {/* subtle hairline rule separating from compact About & Education */}
+      <div aria-hidden="true" className="skills__top-rule" />
 
       {/* large softened green chessboard background */}
       <div aria-hidden="true" className="skills__board">

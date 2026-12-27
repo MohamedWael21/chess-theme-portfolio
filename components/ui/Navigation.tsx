@@ -15,11 +15,9 @@ import { content } from "@/data/content";
 const navigationItems = content.navigation.items;
 const sectionIdToNavHref: Record<string, string | null> = {
   home: null,
-  about: "#about",
   projects: "#projects",
-  more: "#projects",
+  about: "#about",
   skills: "#skills",
-  education: "#education",
   contact: "#contact",
 };
 

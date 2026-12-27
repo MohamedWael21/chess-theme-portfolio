@@ -43,18 +43,32 @@ export default function MagneticLink({
     y.set(0);
   }, [x, y]);
 
+  const sharedClass = `action-link action-link--${variant}${className ? ` ${className}` : ""}`;
+
   return (
     <motion.div style={{ x: springX, y: springY }}>
-      <Link
-        className={`action-link action-link--${variant}${className ? ` ${className}` : ""}`}
-        data-cursor={dataCursor}
-        download={download}
-        href={href}
-        onPointerLeave={reset}
-        onPointerMove={onPointerMove}
-      >
-        {children}
-      </Link>
+      {download ? (
+        <a
+          className={sharedClass}
+          data-cursor={dataCursor}
+          download
+          href={href}
+          onPointerLeave={reset}
+          onPointerMove={onPointerMove}
+        >
+          {children}
+        </a>
+      ) : (
+        <Link
+          className={sharedClass}
+          data-cursor={dataCursor}
+          href={href}
+          onPointerLeave={reset}
+          onPointerMove={onPointerMove}
+        >
+          {children}
+        </Link>
+      )}
     </motion.div>
   );
 }

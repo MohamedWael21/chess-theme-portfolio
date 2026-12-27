@@ -22,7 +22,7 @@ export default function CustomCursor() {
   const pressScale = useSpring(1, { stiffness: 520, damping: 28, mass: 0.25 });
 
   useEffect(() => {
-    const finePointer = window.matchMedia("(pointer: fine)");
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const syncEnabled = () => {

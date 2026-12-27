@@ -40,7 +40,7 @@ function squareKey(square: BoardSquare) {
   return `${square.file}:${square.rank}`;
 }
 
-function getKnightMoves(square: BoardSquare, maximumFile: number) {
+function getKnightMoves(square: BoardSquare, minimumFile: number, maximumFile: number) {
   const offsets = [
     [-2, -1],
     [-2, 1],
@@ -59,7 +59,7 @@ function getKnightMoves(square: BoardSquare, maximumFile: number) {
     }))
     .filter(
       (target) =>
-        target.file >= 4 &&
+        target.file >= minimumFile &&
         target.file <= maximumFile &&
         target.rank >= 0 &&
         target.rank < 8,
@@ -71,7 +71,7 @@ export default function Hero() {
   const reducedMotion = useReducedMotion() ?? false;
   const initialSquare = reducedMotion ? finalReducedMotionSquare : startingSquare;
   const [isVisible, setIsVisible] = useState(false);
-  const [maximumFile, setMaximumFile] = useState(7);
+  const [isCompactBoard, setIsCompactBoard] = useState(false);
   const [hoveringKnight, setHoveringKnight] = useState(false);
   const [focusWithinBoard, setFocusWithinBoard] = useState(false);
   const [touchMovesOpen, setTouchMovesOpen] = useState(false);
@@ -83,6 +83,8 @@ export default function Hero() {
   const animationStopsRef = useRef<Array<() => void>>([]);
   const currentSquare = currentSquareRef.current;
   const interactionActive = hoveringKnight || focusWithinBoard || touchMovesOpen;
+  const minFile = isCompactBoard ? 1 : 4;
+  const maxFile = isCompactBoard ? 6 : 7;
 
   const file = useMotionValue(initialSquare.file);
   const rank = useMotionValue(initialSquare.rank);
@@ -106,8 +108,8 @@ export default function Hero() {
   const copyOpacity = useTransform(scrollYProgress, [0, 0.72], [1, 0.45]);
 
   const possibleMoves = useMemo(
-    () => getKnightMoves(currentSquare, maximumFile),
-    [currentSquare, maximumFile],
+    () => getKnightMoves(currentSquare, minFile, maxFile),
+    [currentSquare, maxFile, minFile],
   );
   const legalMoveKeys = useMemo(
     () => new Set(possibleMoves.map(squareKey)),
@@ -166,20 +168,21 @@ export default function Hero() {
 
   useEffect(() => {
     const narrowScreen = window.matchMedia("(max-width: 680px)");
-    const updateMaximumFile = () => setMaximumFile(narrowScreen.matches ? 5 : 7);
-    updateMaximumFile();
-    narrowScreen.addEventListener("change", updateMaximumFile);
-    return () => narrowScreen.removeEventListener("change", updateMaximumFile);
+    const update = () => setIsCompactBoard(narrowScreen.matches);
+    update();
+    narrowScreen.addEventListener("change", update);
+    return () => narrowScreen.removeEventListener("change", update);
   }, []);
 
   useEffect(() => {
-    if (currentSquareRef.current.file <= maximumFile) return;
-    const adjusted = { ...currentSquareRef.current, file: maximumFile };
+    const clampedFile = Math.max(minFile, Math.min(maxFile, currentSquareRef.current.file));
+    if (clampedFile === currentSquareRef.current.file) return;
+    const adjusted = { ...currentSquareRef.current, file: clampedFile };
     currentSquareRef.current = adjusted;
     file.set(adjusted.file);
     rank.set(adjusted.rank);
     markLanding(adjusted);
-  }, [file, markLanding, maximumFile, rank]);
+  }, [file, markLanding, maxFile, minFile, rank]);
 
   useEffect(() => {
     if (!reducedMotion) return;
@@ -202,14 +205,14 @@ export default function Hero() {
     const runIntro = async () => {
       setIsJumping(true);
       const drop = animate(lift, 0, {
-        duration: 0.46,
+        duration: 0.44,
         ease: [0.22, 1, 0.36, 1],
       });
       await trackAnimations([drop]);
       if (cancelled) return;
       markLanding(startingSquare);
       const landing = animate(squash, [1, 0.78, 1], {
-        duration: 0.2,
+        duration: 0.18,
         ease: "easeOut",
       });
       await trackAnimations([landing]);
@@ -234,17 +237,16 @@ export default function Hero() {
   useEffect(() => {
     if (!isVisible || reducedMotion || interactionActive || isJumping) return;
     const idleTimer = window.setInterval(() => {
-      const moves = getKnightMoves(currentSquareRef.current, maximumFile);
+      const moves = getKnightMoves(currentSquareRef.current, minFile, maxFile);
       if (moves.length === 0) return;
-      const next = moves.find(
-        (move) => squareKey(move) !== squareKey(finalReducedMotionSquare),
-      ) ?? moves[0];
+      const next =
+        moves.find((move) => squareKey(move) !== squareKey(finalReducedMotionSquare)) ?? moves[0];
       setIsJumping(true);
       void travelTo(next).finally(() => setIsJumping(false));
-    }, 4000);
+    }, 4200);
 
     return () => window.clearInterval(idleTimer);
-  }, [interactionActive, isJumping, isVisible, maximumFile, reducedMotion, travelTo]);
+  }, [interactionActive, isJumping, isVisible, maxFile, minFile, reducedMotion, travelTo]);
 
   useEffect(
     () => () => {
@@ -283,26 +285,24 @@ export default function Hero() {
       }}
     >
       <div className="hero__inner">
-        <motion.div className="hero__copy" style={{ opacity: reducedMotion ? 1 : copyOpacity }}>
-          <motion.p
-            className="hero__eyebrow"
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.16 }}
-          >
-            {content.hero.eyebrow}
-          </motion.p>
+        <motion.div
+          className="hero__copy"
+          style={{ opacity: reducedMotion || isCompactBoard ? 1 : copyOpacity }}
+        >
+          <p className="hero__eyebrow">{content.hero.eyebrow}</p>
+
+          {/* Paint H1 immediately at opacity: 1 for crisp, fast LCP */}
           <h1 className="hero__title" aria-label={content.hero.title}>
             {content.hero.titleLines.map((line, index) => (
               <motion.span
                 key={line}
                 aria-hidden="true"
                 className="hero__title-line"
-                initial={reducedMotion ? false : { opacity: 0, y: 38 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={reducedMotion ? false : { y: 16 }}
+                animate={{ y: 0 }}
                 transition={{
-                  duration: 0.58,
-                  delay: reducedMotion ? 0 : 0.34 + index * 0.16,
+                  duration: 0.42,
+                  delay: reducedMotion ? 0 : index * 0.06,
                   ease: [0.22, 1, 0.36, 1],
                 }}
               >
@@ -310,19 +310,21 @@ export default function Hero() {
               </motion.span>
             ))}
           </h1>
+
           <motion.p
             className="hero__role"
-            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+            initial={reducedMotion ? false : { opacity: 0.01, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.8 }}
+            transition={{ duration: 0.32, delay: 0.08 }}
           >
             {content.hero.role}
           </motion.p>
+
           <motion.div
             className="hero__actions"
-            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+            initial={reducedMotion ? false : { opacity: 0.01, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.42, delay: 1.06 }}
+            transition={{ duration: 0.32, delay: 0.14 }}
           >
             <MagneticLink
               dataCursor="view"
@@ -345,10 +347,10 @@ export default function Hero() {
         <div className="hero__visual" data-cursor="knight">
           <motion.div
             className="hero__board-wrap"
-            initial={reducedMotion ? false : { opacity: 0, rotateZ: -35, scale: 0.88 }}
-            animate={{ opacity: 1, rotateZ: -35, scale: 1 }}
-            style={{ rotateX: reducedMotion ? 0 : boardRotateX }}
-            transition={{ duration: 0.7, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            initial={reducedMotion ? false : { opacity: 0.85, rotateZ: isCompactBoard ? -18 : -35, scale: 0.94 }}
+            animate={{ opacity: 1, rotateZ: isCompactBoard ? -18 : -35, scale: 1 }}
+            style={{ rotateX: reducedMotion || isCompactBoard ? 18 : boardRotateX }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           >
             <div
               className="hero__board-stack"
@@ -405,7 +407,7 @@ export default function Hero() {
                   aria-expanded={interactionActive}
                   aria-label={`${content.hero.knightControlLabel}: ${content.hero.squareFiles[currentSquare.file]}${content.hero.squareRanks[currentSquare.rank]}`}
                   className="hero__knight-control"
-                  onClick={() => setTouchMovesOpen(true)}
+                  onClick={() => setTouchMovesOpen((open) => !open)}
                   onFocus={() => setFocusWithinBoard(true)}
                   onPointerEnter={() => {
                     setHoveringKnight(true);
@@ -419,9 +421,6 @@ export default function Hero() {
                     if (target instanceof Element && target.closest(".hero__board-square--legal")) return;
                     setHoveringKnight(false);
                     if (!reducedMotion && !isJumping) void animate(lift, 0, { duration: 0.2 });
-                  }}
-                  onPointerUp={(event) => {
-                    if (event.pointerType === "touch") setTouchMovesOpen(true);
                   }}
                   style={{
                     y: knightLiftY,
@@ -438,6 +437,7 @@ export default function Hero() {
               </motion.div>
             </div>
           </motion.div>
+          <p className="hero__board-hint">{content.hero.knightHint}</p>
         </div>
       </div>
     </section>

@@ -5,33 +5,14 @@ import { useEffect, useRef } from "react";
 function getScrollStops(): number[] {
   const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   const sections = Array.from(document.querySelectorAll<HTMLElement>("main > section[id]"));
-  const rawStops: number[] = [];
+  const rawStops = sections.map((section) =>
+    Math.min(Math.round(section.getBoundingClientRect().top + window.scrollY), maxScroll),
+  );
 
-  for (const section of sections) {
-    if (section.id === "projects") {
-      const runway = section.querySelector<HTMLElement>(".projects__runway--pinned");
-      if (runway) {
-        const runwayTop = Math.round(runway.getBoundingClientRect().top + window.scrollY);
-        const scrollable = Math.max(0, runway.offsetHeight - window.innerHeight);
-        if (scrollable > 60) {
-          rawStops.push(runwayTop);
-          rawStops.push(Math.round(runwayTop + scrollable * 0.5));
-          rawStops.push(Math.round(runwayTop + scrollable));
-          continue;
-        }
-      }
-    }
-
-    const sectionTop = Math.round(section.getBoundingClientRect().top + window.scrollY);
-    rawStops.push(Math.min(sectionTop, maxScroll));
-  }
-
-  // Ensure unique, sorted stops
   const sorted = Array.from(new Set(rawStops.map((v) => Math.max(0, Math.min(v, maxScroll))))).sort(
     (a, b) => a - b,
   );
 
-  // Deduplicate stops that sit within 24px of one another
   const deduped: number[] = [];
   for (const stop of sorted) {
     if (deduped.length === 0 || stop - deduped[deduped.length - 1] > 24) {
@@ -90,9 +71,7 @@ export default function KeyboardScrollSnap() {
         }
       }
 
-      if (targetIndex < 0 || targetIndex >= stops.length) {
-        return;
-      }
+      if (targetIndex < 0 || targetIndex >= stops.length) return;
 
       event.preventDefault();
       pendingTargetRef.current = { index: targetIndex, expiresAt: now + 450 };
