@@ -149,7 +149,14 @@ export default function Navigation() {
         onClick={menuOpen ? closeMenu : undefined}
       >
         <span aria-hidden="true" className="navigation__brand-mark">
-          {content.navigation.logo}
+          <img
+            alt=""
+            className="navigation__brand-photo"
+            decoding="async"
+            height={210}
+            src={content.navigation.logoSrc}
+            width={210}
+          />
         </span>
       </Link>
       <nav aria-label={content.navigation.mainLabel} className="navigation__links">

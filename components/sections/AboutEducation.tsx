@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import ChessPiece, { type PieceName } from "@/components/pieces/ChessPiece";
 import { content, education } from "@/data/content";
 
-const MINI_BOARD = Array.from({ length: 16 }, (_, i) => i);
 const FACT_PIECES: PieceName[] = ["bishop", "rook", "knight"];
 
 function useCountUp(target: string, active: boolean, reduced: boolean): string {
@@ -127,21 +126,15 @@ export default function AboutEducation() {
             whileInView={{ opacity: 1, y: 0 }}
           >
             <div className="ae-profile">
-              <div
-                aria-label={c.card.boardLabel}
-                className="ae-profile__board"
-                role="img"
-              >
-                {MINI_BOARD.map((sq) => (
-                  <span
-                    key={sq}
-                    aria-hidden="true"
-                    className="ae-profile__sq"
-                  />
-                ))}
-                <span aria-hidden="true" className="ae-profile__initials">
-                  {c.card.initials}
-                </span>
+              <div className="ae-profile__avatar">
+                <img
+                  alt={c.card.avatarAlt}
+                  className="ae-profile__photo"
+                  decoding="async"
+                  height={210}
+                  src={c.card.avatarSrc}
+                  width={210}
+                />
               </div>
 
               <div className="ae-profile__info">

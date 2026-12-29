@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowUpRight, Images } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, BookOpen, Images } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import ChessPiece from "@/components/pieces/ChessPiece";
@@ -130,7 +131,14 @@ function FeaturedRow({ project, index, reducedMotion, onOpen }: FeaturedRowProps
 
         <h3 className="featured-row__title">{project.name}</h3>
         {project.roleNote && <p className="featured-row__role">{project.roleNote}</p>}
-        <p className="featured-row__desc">{project.description}</p>
+        <p className="featured-row__lead">{project.summary}</p>
+        <ul aria-label={`${project.name} key highlights`} className="featured-row__highlights">
+          {project.highlights.map((item) => (
+            <li key={item} className="featured-row__highlight">
+              {item}
+            </li>
+          ))}
+        </ul>
 
         <ul aria-label={`${project.name} tech stack`} className="project-tags">
           {project.stack.map((tech) => (
@@ -141,9 +149,18 @@ function FeaturedRow({ project, index, reducedMotion, onOpen }: FeaturedRowProps
         </ul>
 
         <div className="project-actions">
+          <Link
+            className="project-btn project-btn--primary"
+            data-cursor="view"
+            href={`/projects/${project.slug}`}
+          >
+            <BookOpen aria-hidden="true" size={16} />
+            <span>Case study</span>
+          </Link>
+
           <button
             ref={openBtnRef}
-            className="project-btn project-btn--primary"
+            className="project-btn project-btn--secondary"
             onClick={() => onOpen(project, openBtnRef.current)}
             type="button"
           >
@@ -206,7 +223,17 @@ function ProjectGridCard({ project, index, reducedMotion, onOpen }: ProjectGridC
         </div>
 
         <h3 className="build-card__title">{project.name}</h3>
-        <p className="build-card__desc">{project.description}</p>
+        <p className="build-card__desc">{project.summary}</p>
+        <Link
+          aria-label={`Read case study for ${project.name}`}
+          className="build-card__more"
+          data-cursor="view"
+          href={`/projects/${project.slug}`}
+        >
+          <BookOpen aria-hidden="true" size={13} />
+          <span>Read case study</span>
+          <ArrowUpRight aria-hidden="true" size={13} />
+        </Link>
 
         <ul aria-label={`${project.name} tech stack`} className="project-tags project-tags--compact">
           {project.stack.map((tech) => (
