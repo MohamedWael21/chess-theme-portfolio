@@ -14,6 +14,7 @@ export default function CustomCursor() {
   const [mode, setMode] = useState<CursorMode>("default");
   const [overLightSurface, setOverLightSurface] = useState(false);
   const [overFormField, setOverFormField] = useState(false);
+  const [overNativeCursor, setOverNativeCursor] = useState(false);
   const pointerCoordsRef = useRef({ x: -100, y: -100 });
   const pointerX = useMotionValue(-100);
   const pointerY = useMotionValue(-100);
@@ -55,6 +56,9 @@ export default function CustomCursor() {
 
       const field = Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
       setOverFormField((current) => (current === field ? current : field));
+
+      const nativeCursor = Boolean(target.closest('[data-cursor="native"]'));
+      setOverNativeCursor((current) => (current === nativeCursor ? current : nativeCursor));
 
       const nextMode: CursorMode = field
         ? "default"
@@ -112,7 +116,7 @@ export default function CustomCursor() {
 
   if (!enabled || reduceMotion) return null;
 
-  const showRing = visible && !overFormField;
+  const showRing = visible && !overFormField && !overNativeCursor;
   const showDot = showRing && mode !== "view" && mode !== "knight";
 
   return (

@@ -1,7 +1,13 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import {
+  ScreenshotFullscreenOverlay,
+  ScreenshotStage,
+  ScreenshotToolbar,
+  useScreenshotController,
+} from "@/components/ui/ScreenshotViewer";
 import type { ProjectGallery } from "@/data/projectScreenshots";
 
 type CaseStudyGalleryProps = {
@@ -16,33 +22,63 @@ export default function CaseStudyGallery({
   gallery,
 }: CaseStudyGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
   const total = gallery.shots.length;
   const safeIndex = total > 0 ? ((activeIndex % total) + total) % total : 0;
   const current = gallery.shots[safeIndex];
 
+  const handlePrev = useCallback(() => {
+    if (total > 1) setActiveIndex((prev) => (prev - 1 + total) % total);
+  }, [total]);
+
+  const handleNext = useCallback(() => {
+    if (total > 1) setActiveIndex((prev) => (prev + 1) % total);
+  }, [total]);
+
+  const controller = useScreenshotController({
+    shot: current ?? gallery.shots[0],
+    allowWheelZoom: false,
+    onSwipePrev: handlePrev,
+    onSwipeNext: handleNext,
+  });
+
+  const handleOpenFullscreen = useCallback(() => {
+    controller.reset();
+    setIsFullscreen(true);
+  }, [controller]);
+
   if (!current) return null;
 
   return (
-    <div className="cs-gallery">
+    <div ref={containerRef} className="cs-gallery">
       <div className="cs-gallery__frame">
-        <div aria-hidden="true" className="cs-gallery__chrome">
-          <span className="cs-gallery__dot" />
-          <span className="cs-gallery__dot" />
-          <span className="cs-gallery__dot" />
-          <span className="cs-gallery__url">
-            {slug} · screen-{String(safeIndex + 1).padStart(2, "0")} /{" "}
-            {String(total).padStart(2, "0")}
-          </span>
+        <div className="cs-gallery__chrome">
+          <div aria-hidden="true" className="cs-gallery__chrome-id">
+            <span className="cs-gallery__dot" />
+            <span className="cs-gallery__dot" />
+            <span className="cs-gallery__dot" />
+            <span className="cs-gallery__url">
+              {slug} · screen-{String(safeIndex + 1).padStart(2, "0")} /{" "}
+              {String(total).padStart(2, "0")}
+            </span>
+          </div>
+
+          <ScreenshotToolbar
+            compact
+            controller={controller}
+            isFullscreen={false}
+            onToggleFullscreen={handleOpenFullscreen}
+          />
         </div>
 
         <div className="cs-gallery__stage">
-          <img
+          <ScreenshotStage
             alt={`${projectName} screenshot ${safeIndex + 1} of ${total}`}
-            className="cs-gallery__image"
-            decoding="async"
-            height={current.height}
-            src={current.src}
-            width={current.width}
+            className="cs-gallery__sv-stage"
+            controller={controller}
+            shot={current}
           />
 
           {total > 1 && (
@@ -50,7 +86,7 @@ export default function CaseStudyGallery({
               <button
                 aria-label="Previous screenshot"
                 className="cs-gallery__nav cs-gallery__nav--prev"
-                onClick={() => setActiveIndex((safeIndex - 1 + total) % total)}
+                onClick={handlePrev}
                 type="button"
               >
                 <ChevronLeft aria-hidden="true" size={20} />
@@ -58,7 +94,7 @@ export default function CaseStudyGallery({
               <button
                 aria-label="Next screenshot"
                 className="cs-gallery__nav cs-gallery__nav--next"
-                onClick={() => setActiveIndex((safeIndex + 1) % total)}
+                onClick={handleNext}
                 type="button"
               >
                 <ChevronRight aria-hidden="true" size={20} />
@@ -104,6 +140,20 @@ export default function CaseStudyGallery({
           })}
         </div>
       )}
+
+      <p className="cs-gallery__hint">
+        Double-click or Ctrl+scroll to zoom · Drag or click Hand to move · Full for fullscreen view
+      </p>
+
+      <ScreenshotFullscreenOverlay
+        activeIndex={safeIndex}
+        gallery={gallery}
+        onChangeIndex={setActiveIndex}
+        onClose={() => setIsFullscreen(false)}
+        open={isFullscreen}
+        projectName={projectName}
+        slug={slug}
+      />
     </div>
   );
 }

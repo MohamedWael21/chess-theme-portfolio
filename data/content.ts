@@ -29,7 +29,7 @@ export const profile = {
   name: "Mohamed Wael",
   title: "Full-stack developer",
   location: "Cairo, Egypt",
-  email: "mohame171819@gmail.com",
+  email: "mohamedwael.dev.eg@gmail.com",
   phone: "+20 106 930 4503",
   github: gh,
   linkedin: "https://www.linkedin.com/in/mohamedwael27",
@@ -220,8 +220,7 @@ export const projects: readonly ProjectItem[] = [
     name: "Banking Platform",
     description:
       "Banking dashboard built on Plaid and Dwolla. Users link a bank through Plaid Link, which creates a Dwolla customer and funding source, then see balances, spending by category, and transaction history per account and can send a transfer. Appwrite handles auth and data storage.",
-    summary:
-      "Banking dashboard connecting accounts through Plaid and Dwolla.",
+    summary: "Banking dashboard connecting accounts through Plaid and Dwolla.",
     highlights: [
       "Plaid Link creates a Dwolla customer and funding source for linked accounts.",
       "Inspect balances, spending by category, and transaction history per bank.",
@@ -239,8 +238,7 @@ export const projects: readonly ProjectItem[] = [
     name: "Real-Time Chat",
     description:
       "One-to-one chat app built on Socket.io. The server maps user IDs to sockets, so messages arrive in the open conversation and the sidebar lists who is online; conversations and messages live in MongoDB, auth is JWT in cookies, and the client holds conversation and message state in Zustand.",
-    summary:
-      "One-to-one real-time messaging app powered by Socket.io.",
+    summary: "One-to-one real-time messaging app powered by Socket.io.",
     highlights: [
       "Maps user IDs to sockets for instant delivery and live online presence.",
       "Conversations and messages stored in MongoDB with JWT cookie auth.",
@@ -258,8 +256,7 @@ export const projects: readonly ProjectItem[] = [
     name: "Memories",
     description:
       "Social feed for sharing moments with photos and tags. Users sign in with Google or an email and password, publish posts with an image, edit and delete their own posts, like and comment on others, and search posts by title or tags, with the feed paginated. React with MUI and Redux Toolkit on the client, Express and MongoDB on the server.",
-    summary:
-      "Social feed for sharing moments with photos, tags, and search.",
+    summary: "Social feed for sharing moments with photos, tags, and search.",
     highlights: [
       "Google or email/password sign-in to publish, edit, and delete photo posts.",
       "Likes, comments, paginated browsing, and search by title or tags.",
@@ -345,7 +342,11 @@ export const content = {
     projectsLabel: "Explore projects",
     projectsHref: "#projects",
     cvLabel: "Download CV",
-    cvHref: "/cv.pdf",
+    cvHref: "/Mohamed Wael-Full Stack Developer-CV.pdf",
+    socialsLabel: "Social and email links",
+    githubLabel: "GitHub",
+    linkedinLabel: "LinkedIn",
+    emailLabel: "Email",
     boardLabel: "Interactive chessboard with a knight piece",
     interactiveBoardLabel: "Interactive chessboard",
     knightControlLabel: "Show possible knight moves",
@@ -385,7 +386,13 @@ export const content = {
       stackHeading: "Tech stack",
       fullPageLabel: "Full case study",
       repoLabel: "View on GitHub",
-      keyboardHint: "← → browse · Esc close",
+      keyboardHint: "+/- zoom · H hand · F fullscreen · ← → browse · Esc close",
+      zoomInLabel: "Zoom in",
+      zoomOutLabel: "Zoom out",
+      resetZoomLabel: "Reset view to fit screen",
+      handToolLabel: "Move hand tool",
+      fullscreenLabel: "Enter fullscreen",
+      exitFullscreenLabel: "Exit fullscreen",
     },
   },
   about: {
